@@ -1,13 +1,8 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ItemVisual } from './visuals.jsx';
+import { money } from './api.js';
 
-const heroItems = [
-  { id: 'item-1', category: 'Books' },
-  { id: 'item-0', category: 'Electronics' },
-  { id: 'item-2', category: 'Study Supplies' },
-];
-
-export function HeroCollage() {
+export function HeroCollage({ items }) {
   const art = useRef(null);
   const running = useRef([]);
 
@@ -20,30 +15,17 @@ export function HeroCollage() {
     stop();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
-    const [book, calculator, tools] = art.current.children;
-    const center = card => [
-      card.offsetLeft + card.offsetWidth / 2,
-      card.offsetTop + card.offsetHeight / 2,
-    ];
-    const [bookX, bookY] = center(book);
+    const cards = [...art.current.querySelectorAll('.hero-showcase-card')];
+    if (!cards.length) return;
     const easing = 'cubic-bezier(.23,.8,.25,1)';
-
-    function fan(card, angle, delay, duration) {
-      const [x, y] = center(card);
+    const paths = [[0, -13], [10, 8], [-9, -10], [7, 11]];
+    running.current = cards.map((card, index) => {
+      const [x, y] = paths[index % paths.length];
       return card.animate([
-        { translate: (bookX - x) + 'px ' + (bookY - y) + 'px', rotate: angle + 'deg', scale: .8 },
-        { translate: '0 0', rotate: '0deg', scale: 1 },
-      ], { delay, duration, easing, fill: 'backwards' });
-    }
-
-    running.current = [
-      book.animate([
-        { translate: '0 7px', rotate: '5deg', scale: .985 },
-        { translate: '0 0', rotate: '0deg', scale: 1 },
-      ], { duration: 1300, easing }),
-      fan(calculator, -14, 250, 1600),
-      fan(tools, -10, 500, 1700),
-    ];
+        { transform: 'translate3d(0, 0, 0) scale(1)' },
+        { transform: `translate3d(${x}px, ${y}px, 0) scale(${index === 0 ? 1.012 : 1.025})` },
+      ], { duration: 3600 + index * 900, delay: index * 180, direction: 'alternate', iterations: Infinity, easing });
+    });
   }
 
   useLayoutEffect(() => {
@@ -58,15 +40,34 @@ export function HeroCollage() {
   }, []);
 
   return <>
-    <div className="hero-visual" aria-hidden="true" ref={art}>
-      {heroItems.map((item, index) => <div key={item.id} className={'hero-image hero-image-' + 'abc'[index]}>
-        <ItemVisual item={item} />
-      </div>)}
+    <div className="hero-visual hero-showcase" ref={art}>
+      {items.length ? items.map((item, index) => <article key={item.id} className={'hero-showcase-card hero-showcase-card-' + index}>
+        <div className="hero-showcase-media"><ItemVisual item={item} /><span className="hero-showcase-heart" aria-label="Available listing">♡</span></div>
+        <div className="hero-showcase-copy"><span>{item.status === 'available' ? 'Available' : item.status}</span><h3>{item.title}</h3><strong>{money(item)}</strong>{item.category?.name && <small>{item.category.name}</small>}</div>
+      </article>) : <div className="hero-showcase-empty" aria-live="polite"><span>Fresh campus finds</span><p>Listings will appear here.</p></div>}
+      <span className="hero-float hero-float-tag"><svg viewBox="0 0 36 36" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="m5 17 12-12h9l5 5v9L19 31 5 17Z"/><circle cx="22" cy="14" r="1.8" fill="currentColor"/></svg><b>Great find</b></span>
+      <span className="hero-float hero-float-swap"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M6 10h16l-4-4M26 22H10l4 4"/></svg></span>
+      <span className="hero-float hero-float-dot"><i></i><i></i><i></i></span>
     </div>
-    <button type="button" className="hero-replay" aria-label="Replay collage animation" title="Replay animation" onClick={play}>
+    <button type="button" className="hero-replay" aria-label="Replay product showcase animation" title="Replay animation" onClick={play}>
       <span aria-hidden="true">↻</span>
     </button>
   </>;
+}
+
+export function CampusDrops({ items }) {
+  const [featured, ...recent] = items;
+  return <div className="hero-visual hero-drops-board">
+    {featured ? <>
+      <a className="hero-featured-listing" href={'/listings/' + featured.id} aria-label={'View ' + featured.title}><ItemVisual item={featured} />
+        <div className="hero-featured-overlay"><span><i></i> Featured today</span><h3>{featured.title}</h3><strong>{money(featured)}</strong></div>
+      </a>
+      <aside className="hero-recent-listings" aria-label="Recently listed items">
+        <div className="hero-recent-heading"><span><i></i> Just listed</span><b>Campus drops</b></div>
+        {recent.slice(0, 3).map(item => <a className="hero-recent-row" href={'/listings/' + item.id} key={item.id} aria-label={'View ' + item.title}><ItemVisual item={item} /><div><h3>{item.title}</h3><small>{item.category?.name || 'Campus item'}</small><strong>{money(item)}</strong></div></a>)}
+      </aside>
+    </> : <div className="hero-showcase-empty" aria-live="polite"><span>Fresh campus finds</span><p>Listings will appear here.</p></div>}
+  </div>;
 }
 
 export function CategoryRail({ category, onSelect, categories }) {
@@ -74,7 +75,17 @@ export function CategoryRail({ category, onSelect, categories }) {
   const indicator = useRef(null);
   const drag = useRef(null);
   const suppressClick = useRef(false);
+  const [scrollState, setScrollState] = useState({ start: true, end: false, overflow: false });
   const [paused, setPaused] = useState(false);
+
+  function updateScrollState() {
+    const node = rail.current;
+    if (!node) return;
+    const max = Math.max(0, node.scrollWidth - node.clientWidth);
+    const next = { start: node.scrollLeft <= 2, end: node.scrollLeft >= max - 2, overflow: max > 2 };
+    node.toggleAttribute('data-overflow', next.overflow);
+    setScrollState(current => current.start === next.start && current.end === next.end && current.overflow === next.overflow ? current : next);
+  }
 
   function placePill() {
     const node = rail.current;
@@ -85,7 +96,7 @@ export function CategoryRail({ category, onSelect, categories }) {
     marker.style.width = selected.offsetWidth + 'px';
     marker.style.height = selected.offsetHeight + 'px';
     node.dataset.ready = '';
-    node.toggleAttribute('data-overflow', node.scrollWidth > node.parentElement.clientWidth + 2);
+    updateScrollState();
   }
 
   useLayoutEffect(() => {
@@ -107,9 +118,8 @@ export function CategoryRail({ category, onSelect, categories }) {
     const canHover = matchMedia('(hover: hover) and (pointer: fine)');
     let frame;
     let previous = 0;
-    let begin = performance.now() + 1000;
-    let end = null;
-    let position = node.scrollLeft;
+    let delayUntil = performance.now() + 900;
+    let atEndSince = null;
 
     function advance(now) {
       const elapsed = previous ? Math.min(now - previous, 40) : 0;
@@ -117,30 +127,26 @@ export function CategoryRail({ category, onSelect, categories }) {
       frame = requestAnimationFrame(advance);
       if (reduced.matches || document.hidden || !node.hasAttribute('data-overflow') ||
           (canHover.matches && node.parentElement.matches(':hover')) || node.matches(':focus-within')) {
-        position = node.scrollLeft;
-        end = null;
+        atEndSince = null;
         return;
       }
-      if (now < begin) return;
+      if (now < delayUntil) return;
       const max = node.scrollWidth - node.clientWidth;
-      if (position >= max) {
-        end ??= now;
-        if (now - end >= 1300) {
-          node.scrollLeft = position = 0;
-          begin = now + 850;
-          end = null;
+      if (node.scrollLeft >= max - 1) {
+        atEndSince ??= now;
+        if (now - atEndSince > 1100) {
+          node.scrollTo({ left: 0, behavior: 'smooth' });
+          delayUntil = now + 850;
+          atEndSince = null;
         }
         return;
       }
-      position = Math.min(max, position + elapsed * .028);
-      node.scrollLeft = position;
+      node.scrollLeft = Math.min(max, node.scrollLeft + elapsed * .034);
     }
     frame = requestAnimationFrame(advance);
     return () => cancelAnimationFrame(frame);
   }, [paused]);
-
   function startDrag(event) {
-    setPaused(true);
     suppressClick.current = false;
     const node = event.currentTarget;
     if (event.pointerType !== 'mouse' || event.button !== 0 || !node.hasAttribute('data-overflow')) return;
@@ -158,6 +164,7 @@ export function CategoryRail({ category, onSelect, categories }) {
       node.dataset.dragging = '';
     }
     node.scrollLeft = current.scroll - delta;
+    updateScrollState();
   }
   function finishDrag(event) {
     const current = drag.current;
@@ -174,17 +181,28 @@ export function CategoryRail({ category, onSelect, categories }) {
     suppressClick.current = false;
   }
 
+  function slide(direction) {
+    const node = rail.current;
+    const distance = Math.max(180, Math.round(node.clientWidth * .72));
+    node.scrollBy({ left: direction * distance, behavior: 'smooth' });
+    window.setTimeout(updateScrollState, 260);
+  }
+
   return <div className="category-wrap">
+    <button type="button" className="category-slide category-slide-prev" aria-label="Show previous categories"
+      disabled={!scrollState.overflow || scrollState.start} onClick={() => slide(-1)}><span aria-hidden="true">Previous</span></button>
     <div className="category-rail" role="group" aria-label="Campus categories" ref={rail}
       onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={finishDrag} onPointerCancel={finishDrag}
-      onLostPointerCapture={finishDrag} onWheel={() => setPaused(true)} onClickCapture={suppressDraggedClick}
+      onLostPointerCapture={finishDrag} onScroll={updateScrollState} onClickCapture={suppressDraggedClick}
       onPointerLeave={event => {
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) finishDrag(event);
       }}>
       <span className="category-indicator" aria-hidden="true" ref={indicator} />
       {[{ code: '', name: 'All categories' }, ...categories].map(({ code, name }) => <button type="button" key={code}
-        aria-pressed={category === code} onClick={() => { setPaused(true); onSelect(code); }}>{name}</button>)}
+        aria-pressed={category === code} onClick={event => { onSelect(code); event.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' }); }}>{name}</button>)}
     </div>
+    <button type="button" className="category-slide category-slide-next" aria-label="Show more categories"
+      disabled={!scrollState.overflow || scrollState.end} onClick={() => slide(1)}><span aria-hidden="true">Next</span></button>
     <button type="button" className="category-auto-toggle"
       aria-label={paused ? 'Play automatic category scroll' : 'Pause automatic category scroll'}
       onClick={() => setPaused(current => !current)}>
@@ -202,9 +220,13 @@ export function Footer() {
   return <>
     <footer className="site-footer">
       <div className="footer-inner">
+        <div className="footer-branding">
+          <span className="footer-kicker">The campus exchange</span>
         <span className="footer-brand">UniCircle · <a className="company-link" href={pointfex} target="_blank" rel="noopener noreferrer">
           by Pointfex <span aria-hidden="true">↗</span>
         </a></span>
+          <p>Useful things deserve another semester.</p>
+        </div>
         <nav className="footer-links" aria-label="Footer">
           <a href="/marketplace">Marketplace</a>
           <a href="/post">Post an item</a>
