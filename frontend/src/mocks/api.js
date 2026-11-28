@@ -20,14 +20,26 @@ export function createMockApi() {
     ['pending', 'Pending Member', 'member', 'unverified'],
   ].map(([email, name, role, verificationStatus], index) => ({ id: id(index + 1), fullName: name, displayName: name,
     universityEmail: email + '@seu.edu.bd', role, verificationStatus, password: 'LocalTest123!' }));
-  const listings = Array.from({ length: 26 }, (_, index) => {
+  const demoListings = [
+    ['Scientific Calculator', 'electronics', 'sell', '850.00', 'Reliable scientific calculator in clean working condition.', 0],
+    ['Semester Books Bundle', 'books_notes', 'sell', '780.00', 'Two well-kept books ready for their next owner.', 1],
+    ['Drawing & Drafting Set', 'stationery', 'sell', '420.00', 'Compass, ruler, and set square for design and engineering work.', 2],
+    ['Campus Football', 'sports', 'sell', '650.00', 'A size-five football with plenty of play left.', 3],
+  ].map(([title, categoryCode, listingType, amountBdt, description, demoVisual], index) => ({
+    id: id(100 + index), title, description, category: categories.find(category => category.code === categoryCode),
+    condition: index === 2 ? 'good' : 'like_new', listingType, amountBdt, exchangeTerms: null, photoUrl: null,
+    demoVisual, owner: publicUser(users[1]), status: 'available', isHidden: false, version: 1,
+    createdAt: new Date(Date.now() - index * 60000).toISOString(), updatedAt: now(),
+  }));
+  const listings = [...demoListings, ...Array.from({ length: 22 }, (_, offset) => {
+    const index = offset + 4;
     const type = ['rent', 'sell', 'free_borrowing', 'exchange', 'donate'][index % 5];
     return { id: id(100 + index), title: index === 0 ? 'Scientific calculator' : 'Campus item ' + (index + 1),
       description: 'A sample item for local UI testing.', category: categories[index % categories.length],
       condition: 'good', listingType: type, amountBdt: type === 'exchange' ? null : index % 5 < 2 ? '100.00' : '0.00',
       exchangeTerms: type === 'exchange' ? 'A study lamp' : null, photoUrl: null, owner: publicUser(users[index === 4 ? 0 : 1]),
       status: 'available', isHidden: false, version: 1, createdAt: now(), updatedAt: now() };
-  });
+  })];
   const requests = [];
   const assets = new Map();
   let user = null;

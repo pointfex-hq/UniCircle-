@@ -105,7 +105,11 @@ function ListingForm({ item, categories, navigate, reload }) {
     });
   }
   return <section className="post-page">
-    <div className="post-heading"><a href={item ? '/activity' : '/marketplace'}>Back</a><h1>{item ? 'Edit listing' : 'Post an item'}</h1></div>
+    <div className="post-heading">
+      <a className="post-back" href={item ? '/activity' : '/marketplace'}><span aria-hidden="true">←</span>{item ? 'My listings' : 'Marketplace'}</a>
+      <div className="post-heading-copy"><p className="post-kicker">{item ? 'Listing workspace' : 'Sell with confidence'}</p><h1>{item ? 'Edit your listing' : 'Give an item its next chapter.'}</h1><span>{item ? 'Keep the details accurate for your campus community.' : 'Add the essentials, set your terms, and meet safely on campus.'}</span></div>
+      <div className="post-progress" aria-label="Three simple steps"><span><b>1</b> Details</span><i></i><span><b>2</b> Photo</span><i></i><span><b>3</b> Publish</span></div>
+    </div>
     {op.feedback}
     {op.error?.status === 409 && item && <button type="button" onClick={reload}>Reload current listing</button>}
     <form onSubmit={submit}><fieldset className="post-block" disabled={op.busy}>
@@ -165,16 +169,22 @@ function Details({ item, user }) {
   const [request, setRequest] = useState(null);
   const op = useOperation();
   const canRequest = item.owner.id !== user.id && item.status === 'available' && !item.isHidden;
-  return <section>
-    <a href="/marketplace">Back to marketplace</a>
-    <div className="detail-layout"><ItemVisual item={item} /><article className="panel">
-      <Badge>{types[item.listingType]}</Badge><h1>{item.title}</h1>
-      <strong className="price">{money(item)}</strong>
-      <p>{item.category.name} · {conditions[item.condition]} · {item.owner.displayName}</p>
-      <p>{item.description}</p>
-      {item.exchangeTerms && <p>Looking for: {item.exchangeTerms}</p>}
+  return <section className="listing-detail">
+    <a className="detail-back" href="/marketplace"><span aria-hidden="true">←</span> Back to marketplace</a>
+    <div className="detail-layout">
+      <div className="detail-gallery">
+        <div className="detail-media"><ItemVisual item={item} /><span className="detail-availability"><i></i>{item.status === 'available' ? 'Available now' : item.status}</span><div className="detail-scroll-cue" aria-hidden="true"><span className="detail-scroll-mouse"><i></i></span><span>More details</span><b>↓</b></div></div>
+        <div className="detail-gallery-note"><span aria-hidden="true">⌁</span> Meet on campus · Keep it circular</div>
+      </div>
+      <article className="detail-panel">
+        <div className="detail-topline"><Badge>{types[item.listingType]}</Badge><span>{item.category.name}</span></div>
+        <h1>{item.title}</h1>
+        <strong className="price">{money(item)}</strong>
+        <div className="detail-facts"><span><b>Condition</b>{conditions[item.condition]}</span><span><b>Listed by</b>{item.owner.displayName}</span></div>
+        <div className="detail-description"><h2>About this item</h2><p>{item.description}</p></div>
+      {item.exchangeTerms && <p className="detail-exchange"><b>Looking for</b>{item.exchangeTerms}</p>}
       {item.isHidden && <p>Hidden{item.hiddenReason && ': ' + item.hiddenReason}</p>}
-      {canRequest && !request && !open && <button onClick={() => setOpen(true)}>Request Item</button>}
+      {canRequest && !request && !open && <div className="detail-request"><button onClick={() => setOpen(true)}>Request item <span aria-hidden="true">→</span></button><small>You’ll agree the pickup details together.</small></div>}
       {open && !request && <form onSubmit={event => {
         event.preventDefault();
         const data = formValues(event);
@@ -203,6 +213,7 @@ function Details({ item, user }) {
       </form>}
       {request && <p role="status">Request sent. {request.rentalFeeBdt && 'Rental fee: ৳' + request.rentalFeeBdt + '. '}
         <a href="/activity?tab=sent">View sent requests</a></p>}
-    </article></div>
+      </article>
+    </div>
   </section>;
 }
