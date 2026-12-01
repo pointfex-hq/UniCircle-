@@ -6,6 +6,17 @@ import { requestsRouter } from './routes/requests.js';
 import { adminRouter } from './routes/admin.js';
 import { ApiError, errorResponse } from './lib/http.js';
 
+function safeUnhandledError(error: unknown): { name: string; code?: string; message?: string } {
+  if (!(error instanceof Error)) return { name: 'UnknownError' };
+  const code = (error as Error & { code?: unknown }).code;
+  const details: { name: string; code?: string; message?: string } = {
+    name: error.name,
+    message: error.message.replace(/mongodb(?:\+srv)?:\/\/[^@\s]+@/gi, 'mongodb://[REDACTED]@'),
+  };
+  if (typeof code === 'string' || typeof code === 'number') details.code = String(code);
+  return details;
+}
+
 export const app = express();
 export default app;
 
@@ -37,5 +48,6 @@ app.use((error: unknown, _request: express.Request, response: express.Response, 
     response.status(400).json(errorResponse('INVALID_JSON', 'Request body must be valid JSON.', {}));
     return;
   }
+  console.error('Unhandled request error.', safeUnhandledError(error));
   response.status(500).json(errorResponse('INTERNAL_ERROR', 'Unable to complete the request.', {}));
 });
